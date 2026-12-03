@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Отчёт оркестратора — Process f996743c</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         margin: 0; padding: 32px; background: #f8fafc; color: #1f2328; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px;
+           padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 14px 0; color: #374151; }
+  .meta { color: #6b7280; font-size: 14px; margin-top: 6px; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 18px; }
+  .kpi .label { color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+  th { color: #6b7280; font-weight: 600; font-size: 12px; text-transform: uppercase; background: #f8fafc; }
+  .muted { color: #6b7280; font-size: 12px; white-space: nowrap; }
+  .empty { text-align: center; color: #15803d; padding: 20px; font-weight: 500; }
+  code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card header">
+    <div>
+      <h1>Оркестратор оценки рыночных рисков</h1>
+      <div class="meta">Process ID: <strong>f996743c</strong> &nbsp;·&nbsp;
+      Отчётная дата: <strong>2024-11-30</strong> &nbsp;·&nbsp;
+      Сформирован: 2026-12-03 17:15:05</div>
+    </div>
+    <span class="badge" style="color:#15803d;background:#dcfce7;font-size:15px;padding:6px 14px;">
+      Итог: Успешно
+    </span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Всего шагов</div><div class="val">12</div></div>
+    <div class="kpi"><div class="label">Успешно</div><div class="val" style="color:#15803d">12</div></div>
+    <div class="kpi"><div class="label">Предупреждений</div><div class="val" style="color:#b45309">0</div></div>
+    <div class="kpi"><div class="label">Ошибок</div><div class="val" style="color:#b91c1c">0</div></div>
+    <div class="kpi"><div class="label">Проблем в данных</div><div class="val">0</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Ход выполнения шагов</h2>
+    <table>
+      <thead><tr><th>Контур</th><th>Шаг</th><th>Статус</th><th>Результат</th><th>Время</th></tr></thead>
+      <tbody><tr><td>Торговая книга</td><td>Проверка файлов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 14, структура и колонки корректны</td><td class='muted'>2026-12-03 17:15:04 → 17:15:04</td></tr><tr><td>Брокер</td><td>Проверка файлов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 5, структура и колонки корректны</td><td class='muted'>2026-12-03 17:15:04 → 17:15:04</td></tr><tr><td>Брокер</td><td>Проверка даты загрузки</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>данные за 2024-11-30 загружены (5 табл., 3900 строк)</td><td class='muted'>2026-12-03 17:15:04 → 17:15:04</td></tr><tr><td>Торговая книга</td><td>Проверка даты загрузки</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>данные за 2024-11-30 загружены (14 табл., 9730 строк)</td><td class='muted'>2026-12-03 17:15:04 → 17:15:05</td></tr><tr><td>Брокер</td><td>Проверка атрибутов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено строк: 3900, ошибок атрибутов: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Брокер</td><td>Проверка ключей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 4, строк: 3100, дублей ключей: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Брокер</td><td>Проверка связей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>связей проверено: 4, корректных ссылок: 3200 из 3200</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Проверка атрибутов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено строк: 9730, ошибок атрибутов: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Проверка ключей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 7, строк: 5101, дублей ключей: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Брокер</td><td>Расчёт</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>расчёт выполнен: позиций 800  клиентов 900  рыночный риск 200.67 млн руб.  ГО 345.63 млн руб.</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Проверка связей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>связей проверено: 10, корректных ссылок: 7000 из 7000</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Расчёт</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>расчёт выполнен: сделок 1000  РЕПО 600  бумаг 800  NPV -22 750.29 млн руб.  мера риска 426 498.27 млн руб.</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Проблемы качества данных (0)</h2>
+    <table>
+      <thead><tr><th>Шаг</th><th>Таблица</th><th>Строка</th><th>Колонка</th><th>Значение</th><th>Описание проблемы</th></tr></thead>
+      <tbody><tr><td colspan='6' class='empty'>Проблем в данных не обнаружено</td></tr></tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

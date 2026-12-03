@@ -1,16 +1,16 @@
 # Графический интерфейс оркестратора: одно окно, работает локально.
 #
 # Запуск (из папки проекта):
-#   python gui.py
+#   python orchestrator/gui.py
 #
 # Что делает:
-#   - сам запускает обе заглушки микросервисов (если они ещё не запущены);
-#   - по кнопке "Начать расчёт рисков" запускает оркестратор;
-#   - показывает шаги процесса по мере выполнения, результаты работы микросервисов
-#     (без технического вывода uvicorn) и проблемы в данных.
-#
-# Нужен только tkinter (он входит в Python) и библиотеки из requirements.txt.
+#   - сам поднимает микросервисы расчёта (через uvicorn или встроенный HTTP-сервер);
+#   - позволяет выбрать контур (оба параллельно, только Брокер или только Торговая книга) и отчётную дату;
+#   - по кнопке "Начать расчёт" запускает оркестратор в фоновом потоке;
+#   - в реальном времени отображает шаги, результаты микросервисов и проблемы в данных,
+#     а также открывает отчёты CSV и HTML.
 
+import importlib.util
 import os
 import queue
 import re
@@ -25,19 +25,31 @@ from datetime import datetime
 from tkinter import messagebox, ttk
 from urllib.parse import urlparse
 
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(PROJECT_DIR, "orchestrator"))  # чтобы работал "import config"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_DIR = os.path.dirname(BASE_DIR)
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
 
 import config  # noqa: E402
 import helpers  # noqa: E402
 import main as orchestrator  # noqa: E402
+import validator  # noqa: E402
 
-# Заглушки микросервисов: (ключ, название, модуль uvicorn, порт из config.py)
+# Микросервисы: (ключ, название, модуль, порт из config.py)
 SERVICES = [
     ("broker", "Брокер", "services.broker_service", urlparse(config.BROKER_URL).port),
     ("trading_book", "Торговая книга", "services.trading_book_service", urlparse(config.TRADING_BOOK_URL).port),
 ]
 SERVICE_TITLES = {key: title for key, title, _, _ in SERVICES}
+
+CONTOUR_OPTIONS = [
+    ("Все контуры (параллельно)", ["broker", "trading_book"]),
+    ("Только Брокер", ["broker"]),
+    ("Только Торговая книга", ["trading_book"]),
+]
+CONTOUR_MAP = dict(CONTOUR_OPTIONS)
 
 STATUS_TEXT = {
     "running": "Выполняется",
@@ -48,7 +60,7 @@ STATUS_TEXT = {
 }
 STATUS_MARK = {"running": "…", "success": "✓", "warning": "!", "error": "✕", "skipped": "–"}
 
-# Палитра: белый фон, один тёмный акцент, цвет только там, где он несёт смысл (статусы)
+# Палитра: светлый минималистичный интерфейс, цвет выделяет смысловые статусы
 BG = "#ffffff"
 FG = "#1f2328"
 MUTED = "#6b7280"
@@ -63,14 +75,13 @@ STATUS_COLOR = {
 }
 SERVICE_COLOR = {"broker": "#2563eb", "trading_book": "#7c3aed"}
 
-MAX_ISSUES_SHOWN = 1000  # столько проблем показываем в таблице, остальные - в CSV
+MAX_ISSUES_SHOWN = 1000
 
-# Технический вывод uvicorn (INFO: ..., WARNING: ... и т.п.) в окно не пускаем
+# Технический вывод сервера (INFO: ..., WARNING: ... и т.п.) в лог бизнес-результатов не пускаем
 TECH_LINE = re.compile(r"^\s*(DEBUG|INFO|WARNING|ERROR|CRITICAL)\b|^\s|^Traceback|^$")
 
 
 def is_service_result(line):
-    # True, если строка - это "полезный" вывод самого микросервиса, а не служебная запись сервера
     return TECH_LINE.match(line) is None
 
 
@@ -81,6 +92,20 @@ def duration_text(started, finished):
     except ValueError:
         return ""
     return "< 1 с" if seconds <= 0 else str(seconds) + " с"
+
+
+def _build_service_cmd(module, port):
+    # Если доступны uvicorn и fastapi — запускаем через uvicorn, иначе встроенный HTTP-сервер модуля
+    has_uvicorn = (
+        importlib.util.find_spec("uvicorn") is not None
+        and importlib.util.find_spec("fastapi") is not None
+    )
+    if has_uvicorn:
+        return [
+            sys.executable, "-u", "-m", "uvicorn", module + ":app",
+            "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning",
+        ]
+    return [sys.executable, "-u", "-m", module, "--host", "127.0.0.1", "--port", str(port)]
 
 
 # ---------------------------------------------------------------- микросервисы
@@ -94,7 +119,7 @@ def port_is_open(port):
 
 
 class Services:
-    # Запускает заглушки как отдельные процессы и пересылает их полезный вывод в очередь событий.
+    # Запускает микросервисы как дочерние процессы и пересылает их вывод в очередь событий окна.
 
     def __init__(self, events):
         self.events = events
@@ -108,9 +133,9 @@ class Services:
     def _start(self, key, module, port):
         env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
         flags = subprocess.CREATE_NO_WINDOW if sys.platform.startswith("win") else 0
+        cmd = _build_service_cmd(module, port)
         proc = subprocess.Popen(
-            [sys.executable, "-u", "-m", "uvicorn", module + ":app", "--host", "127.0.0.1", "--port", str(port),
-             "--log-level", "warning"],
+            cmd,
             cwd=PROJECT_DIR, env=env, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", creationflags=flags,
@@ -126,11 +151,12 @@ class Services:
         if not self.closing:
             self._state(key, "fail", "остановлен")
 
-    def ensure_running(self):
-        # Запускаем то, что ещё не работает, и ждём, пока порты откроются (до 20 секунд)
+    def ensure_running(self, keys=None):
         with self.lock:
             waiting = []
             for key, title, module, port in SERVICES:
+                if keys is not None and key not in keys:
+                    continue
                 if port_is_open(port):
                     self._state(key, "ok")
                     continue
@@ -148,7 +174,7 @@ class Services:
                     elif self.procs[key].poll() is not None:
                         self._state(key, "fail", "не запустился")
                         waiting.remove(item)
-                time.sleep(0.2)
+                time.sleep(0.15)
             for key, title, port in waiting:
                 self._state(key, "fail", "не отвечает")
 
@@ -168,14 +194,14 @@ class App:
         self.services = Services(self.events)
         self.running = False
         self.started_at = 0.0
-        self.step_rows = {}  # (сервис, шаг) -> строка в таблице шагов
+        self.step_rows = {}
         self.chips = {}
-        self.service_lines = 0  # сколько строк результатов получено от микросервисов
+        self.service_lines = 0
         self.process_text = ""
 
         root.title("Оркестратор оценки рисков")
-        root.geometry("960x720")
-        root.minsize(760, 560)
+        root.geometry("1040x760")
+        root.minsize(820, 600)
         root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
@@ -184,17 +210,16 @@ class App:
         self.build_body()
 
         self.poll()
-        # Заглушки поднимаем сразу при открытии окна, чтобы расчёт стартовал быстро
+        # Поднимаем микросервисы сразу при открытии окна
         threading.Thread(target=self.services.ensure_running, daemon=True).start()
 
     # ---- оформление
 
     def make_font(self, delta=0, bold=False, name="TkDefaultFont"):
-        # Берём системный шрифт и меняем размер / жирность (размер может быть в пикселях, т.е. < 0)
         font = tkfont.nametofont(name).copy()
         size = font.cget("size")
         font.configure(size=size + delta if size > 0 else size - delta, weight="bold" if bold else "normal")
-        self.fonts.append(font)  # храним ссылку, иначе шрифт пропадёт
+        self.fonts.append(font)
         return font
 
     def build_style(self):
@@ -205,7 +230,7 @@ class App:
 
         style = ttk.Style()
         if "clam" in style.theme_names():
-            style.theme_use("clam")  # одинаково выглядит на Windows / macOS / Linux
+            style.theme_use("clam")
         style.configure(".", background=BG, foreground=FG, bordercolor=LINE, focuscolor=BG)
         style.configure("TFrame", background=BG)
         style.configure("TLabel", background=BG, foreground=FG)
@@ -223,19 +248,25 @@ class App:
         style.map("Ghost.TButton", background=[("active", SELECT)],
                   foreground=[("disabled", "#9ca3af")], bordercolor=[("disabled", LINE)])
 
+        style.configure("TEntry", fieldbackground=BG, foreground=FG, bordercolor=LINE, padding=(6, 5))
+        style.configure("TCombobox", fieldbackground=BG, background=BG, foreground=FG,
+                        bordercolor=LINE, arrowcolor=FG, padding=(6, 5))
+        style.map("TCombobox", fieldbackground=[("readonly", BG)],
+                  selectbackground=[("readonly", BG)], selectforeground=[("readonly", FG)])
+
         style.configure("Thin.Horizontal.TProgressbar", thickness=3, troughcolor=LINE,
                         background=FG, borderwidth=0, lightcolor=FG, darkcolor=FG)
 
-        style.configure("Treeview", rowheight=28, background=BG, fieldbackground=BG,
+        style.configure("Treeview", rowheight=26, background=BG, fieldbackground=BG,
                         foreground=FG, borderwidth=0, relief="flat")
         style.map("Treeview", background=[("selected", SELECT)], foreground=[("selected", FG)])
         style.configure("Treeview.Heading", background=BG, foreground=MUTED, relief="flat",
                         borderwidth=0, padding=(6, 6), font=self.font_small)
         style.map("Treeview.Heading", background=[("active", BG)])
-        style.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])  # без рамки вокруг таблицы
+        style.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
 
         style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
-        style.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=(2, 6),
+        style.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=(8, 6),
                         borderwidth=0, focuscolor=BG)
         style.map("TNotebook.Tab", foreground=[("selected", FG)], background=[("selected", BG)])
         style.configure("TPanedwindow", background=BG)
@@ -244,7 +275,7 @@ class App:
                         arrowsize=0, arrowcolor=BG, relief="flat", borderwidth=0)
 
     def build_header(self):
-        header = ttk.Frame(self.root, padding=(24, 20, 24, 8))
+        header = ttk.Frame(self.root, padding=(24, 18, 24, 8))
         header.pack(fill="x")
         ttk.Label(header, text="Оркестратор рисков", style="Title.TLabel").pack(side="left")
 
@@ -255,11 +286,30 @@ class App:
             label.pack(side="left", padx=(16, 0))
             self.chips[key] = label
 
-        controls = ttk.Frame(self.root, padding=(24, 8, 24, 16))
+        controls = ttk.Frame(self.root, padding=(24, 8, 24, 14))
         controls.pack(fill="x")
         self.start_button = ttk.Button(controls, text="Начать расчёт", style="Start.TButton",
                                        command=self.start, cursor="hand2")
         self.start_button.pack(side="left")
+
+        params_box = ttk.Frame(controls)
+        params_box.pack(side="left", padx=(16, 0))
+
+        ttk.Label(params_box, text="Контур:", style="Muted.TLabel").pack(side="left", padx=(0, 6))
+        self.contour_var = tk.StringVar(value=CONTOUR_OPTIONS[0][0])
+        self.contour_combo = ttk.Combobox(
+            params_box,
+            textvariable=self.contour_var,
+            values=[label for label, _ in CONTOUR_OPTIONS],
+            state="readonly",
+            width=24,
+        )
+        self.contour_combo.pack(side="left", padx=(0, 14))
+
+        ttk.Label(params_box, text="Отчётная дата:", style="Muted.TLabel").pack(side="left", padx=(0, 6))
+        self.date_var = tk.StringVar(value=validator.detect_report_date())
+        self.date_entry = ttk.Entry(params_box, textvariable=self.date_var, width=12)
+        self.date_entry.pack(side="left")
 
         info = ttk.Frame(controls)
         info.pack(side="left", fill="x", expand=True, padx=(20, 0))
@@ -274,33 +324,45 @@ class App:
         body = ttk.Frame(self.root, padding=(24, 14, 24, 16))
         body.pack(fill="both", expand=True)
 
-        # Итог процесса и кнопка отчёта
         summary = ttk.Frame(body)
         summary.pack(fill="x")
         self.result_label = ttk.Label(summary, text="Результатов пока нет", style="Summary.TLabel", foreground=MUTED)
         self.result_label.pack(side="left")
+
         self.csv_button = ttk.Button(summary, text="Отчёт CSV", style="Ghost.TButton",
-                                     command=self.open_report, state="disabled")
-        self.csv_button.pack(side="right")
+                                     command=self.open_csv_report, state="disabled")
+        self.csv_button.pack(side="right", padx=(8, 0))
+        self.html_button = ttk.Button(summary, text="Отчёт HTML", style="Ghost.TButton",
+                                      command=self.open_html_report, state="disabled")
+        self.html_button.pack(side="right")
+
         self.result_details = ttk.Label(body, text="", style="Muted.TLabel")
         self.result_details.pack(anchor="w", pady=(2, 10))
 
         panes = ttk.PanedWindow(body, orient="vertical")
         panes.pack(fill="both", expand=True)
 
-        # Шаги процесса
+        # Таблица шагов процесса
         steps_box = ttk.Frame(panes)
         columns = ("service", "step", "status", "message", "duration")
-        self.steps = ttk.Treeview(steps_box, columns=columns, show="headings", height=6, selectmode="browse")
-        for col, title, width in [("service", "Сервис", 120), ("step", "Шаг", 130), ("status", "Статус", 130),
-                                  ("message", "Сообщение", 380), ("duration", "Время", 70)]:
+        self.steps = ttk.Treeview(steps_box, columns=columns, show="headings", height=12, selectmode="browse")
+        for col, title, width in [
+            ("service", "Контур", 130),
+            ("step", "Шаг", 190),
+            ("status", "Статус", 140),
+            ("message", "Сообщение", 440),
+            ("duration", "Время", 70),
+        ]:
             self.steps.heading(col, text=title, anchor="w")
             self.steps.column(col, width=width, anchor="w", stretch=(col == "message"))
+        steps_scroll = ttk.Scrollbar(steps_box, command=self.steps.yview)
+        self.steps.configure(yscrollcommand=steps_scroll.set)
+        steps_scroll.pack(side="right", fill="y")
         self.add_status_tags(self.steps)
-        self.steps.pack(fill="both", expand=True)
-        panes.add(steps_box, weight=2)
+        self.steps.pack(side="left", fill="both", expand=True)
+        panes.add(steps_box, weight=3)
 
-        # Нижняя часть: результаты микросервисов / проблемы в данных
+        # Вкладки результатов и проблем в данных
         self.tabs = ttk.Notebook(panes)
 
         log_box = ttk.Frame(self.tabs, padding=(0, 8, 0, 0))
@@ -322,8 +384,14 @@ class App:
         issues_box = ttk.Frame(self.tabs, padding=(0, 4, 0, 0))
         columns = ("step", "table", "row", "column", "value", "problem")
         self.issues = ttk.Treeview(issues_box, columns=columns, show="headings", height=6)
-        for col, title, width in [("step", "Шаг", 120), ("table", "Таблица", 150), ("row", "Строка", 60),
-                                  ("column", "Колонка", 100), ("value", "Значение", 140), ("problem", "Проблема", 320)]:
+        for col, title, width in [
+            ("step", "Шаг", 150),
+            ("table", "Таблица", 170),
+            ("row", "Строка", 65),
+            ("column", "Колонка", 130),
+            ("value", "Значение", 140),
+            ("problem", "Проблема", 320),
+        ]:
             self.issues.heading(col, text=title, anchor="w")
             self.issues.column(col, width=width, anchor="w", stretch=(col == "problem"))
         issues_scroll = ttk.Scrollbar(issues_box, command=self.issues.yview)
@@ -333,12 +401,11 @@ class App:
         self.tabs.add(issues_box, text="Проблемы в данных")
         self.issues_tab = issues_box
 
-        panes.add(self.tabs, weight=3)
+        panes.add(self.tabs, weight=2)
         self.show_log_placeholder()
 
     @staticmethod
     def add_status_tags(tree):
-        # Цветом выделяем только то, что требует внимания; успешные шаги остаются спокойными
         for status in ("warning", "error", "skipped"):
             tree.tag_configure(status, foreground=STATUS_COLOR[status])
         tree.tag_configure("running", foreground=STATUS_COLOR["running"])
@@ -348,10 +415,16 @@ class App:
     def start(self):
         if self.running:
             return
+        report_date = self.date_var.get().strip()
+        selected_services = CONTOUR_MAP.get(self.contour_var.get(), ["broker", "trading_book"])
+
         self.running = True
         self.started_at = time.monotonic()
         self.start_button.configure(state="disabled", text="Идёт расчёт…")
+        self.contour_combo.configure(state="disabled")
+        self.date_entry.configure(state="disabled")
         self.csv_button.configure(state="disabled")
+        self.html_button.configure(state="disabled")
         self.steps.delete(*self.steps.get_children())
         self.issues.delete(*self.issues.get_children())
         self.tabs.tab(self.issues_tab, text="Проблемы в данных")
@@ -361,20 +434,27 @@ class App:
         self.clear_log()
         self.result_label.configure(text="Расчёт выполняется", foreground=STATUS_COLOR["running"])
         self.result_details.configure(text="")
-        self.stage_label.configure(text="Запуск микросервисов…")
+        self.stage_label.configure(text="Проверка микросервисов…")
         self.progress.start(12)
         self.tabs.select(0)
-        threading.Thread(target=self.worker, daemon=True).start()
+        threading.Thread(
+            target=self.worker,
+            args=(report_date, selected_services),
+            daemon=True,
+        ).start()
 
-    def worker(self):
-        # Это отдельный поток: окно в это время не зависает
+    def worker(self, report_date, selected_services):
         try:
-            self.services.ensure_running()
-            orchestrator.run_process(helpers.now()[:10], on_event=lambda kind, data: self.events.put((kind, data)))
-        except Exception as error:  # noqa: BLE001 - любую ошибку показываем в окне
-            self.events.put(("fatal", {"error": repr(error)}))
+            self.services.ensure_running(keys=selected_services)
+            orchestrator.run_process(
+                report_date=report_date,
+                services=selected_services,
+                on_event=lambda kind, data: self.events.put((kind, data)),
+            )
+        except Exception as error:  # noqa: BLE001
+            self.events.put(("fatal", {"error": str(error)}))
 
-    # ---- обработка событий (выполняется в потоке окна)
+    # ---- обработка событий в потоке окна
 
     def poll(self):
         try:
@@ -383,14 +463,13 @@ class App:
                 getattr(self, "on_" + kind)(data)
         except queue.Empty:
             pass
-        self.root.after(100, self.poll)
+        self.root.after(80, self.poll)
 
     def on_service_output(self, data):
-        # Строка, которую микросервис напечатал сам (без служебного вывода сервера)
         title = SERVICE_TITLES[data["key"]]
         text = data["line"]
         if text.startswith(title + ":"):
-            text = text[len(title) + 1:].strip()  # название сервиса уже выводится отдельно
+            text = text[len(title) + 1:].strip()
         self.write_result(data["key"], text)
 
     def on_service_state(self, data):
@@ -420,13 +499,12 @@ class App:
         duration = "" if status == "skipped" else duration_text(step["started_at"], step["finished_at"])
         values = (SERVICE_TITLES[step["service"]], step["step"], self.status_cell(status), step["message"], duration)
         row = self.step_rows.get((step["service"], step["step"]))
-        if row is None:  # например, пропущенный шаг "Расчёт": он не "запускался"
+        if row is None:
             row = self.steps.insert("", "end")
             self.step_rows[(step["service"], step["step"])] = row
         self.steps.item(row, values=values, tags=(status,))
         self.steps.see(row)
 
-        # Ответ микросервиса на вызов расчёта - это и есть результат его работы
         if step["step"] == "Расчёт" and status != "skipped":
             self.write_result(step["service"], step["message"], status)
 
@@ -443,7 +521,7 @@ class App:
             count = sum(1 for s in steps if s["status"] == name)
             if count:
                 parts.append(caption + ": " + str(count))
-        parts.append(str(round(time.monotonic() - self.started_at, 1)) + " с")
+        parts.append(str(round(time.monotonic() - self.started_at, 2)) + " с")
         self.result_details.configure(text="Process ID " + data["process_id"] + "  ·  " + "  ·  ".join(parts))
 
         if self.service_lines == 0:
@@ -461,6 +539,7 @@ class App:
             self.tabs.tab(self.issues_tab, text="Проблемы в данных (" + str(len(issues)) + ")")
             self.tabs.select(self.issues_tab)
         self.csv_button.configure(state="normal")
+        self.html_button.configure(state="normal")
         self.stage_label.configure(text="Готово")
 
     def on_fatal(self, data):
@@ -473,6 +552,8 @@ class App:
         self.running = False
         self.progress.stop()
         self.start_button.configure(state="normal", text="Начать расчёт")
+        self.contour_combo.configure(state="readonly")
+        self.date_entry.configure(state="normal")
 
     # ---- мелочи
 
@@ -494,7 +575,6 @@ class App:
         self.log.configure(state="disabled")
 
     def write_result(self, key, text, status=None):
-        # Одна строка результата: время, сервис, сообщение
         self.service_lines += 1
         self.log.configure(state="normal")
         self.log.insert("end", helpers.now()[11:] + "   ", "time")
@@ -504,8 +584,8 @@ class App:
         self.log.see("end")
         self.log.configure(state="disabled")
 
-    def open_report(self):
-        path = config.ISSUES_CSV
+    @staticmethod
+    def _open_file(path):
         if not os.path.exists(path):
             messagebox.showinfo("Отчёт", "Файл ещё не создан: " + path)
             return
@@ -515,6 +595,12 @@ class App:
             subprocess.Popen(["open", path])
         else:
             subprocess.Popen(["xdg-open", path])
+
+    def open_csv_report(self):
+        self._open_file(config.ISSUES_CSV)
+
+    def open_html_report(self):
+        self._open_file(config.REPORT_HTML)
 
     def on_close(self):
         self.services.stop()

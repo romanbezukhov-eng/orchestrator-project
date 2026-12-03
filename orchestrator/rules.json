@@ -1,0 +1,362 @@
+{
+  "default_report_date": "2024-11-30",
+  "thresholds": {
+    "good_share": 0.01,
+    "bad_share": 0.05
+  },
+  "services": {
+    "broker": {
+      "title": "Брокер",
+      "tables": {
+        "olb_rtsclients": {
+          "required_columns": [
+            "account", "cur", "limit_type", "open_pos_limit",
+            "plan_net_pos", "cash_begin", "var_margin", "coef_go", "actualdate"
+          ],
+          "load_date_column": "actualdate",
+          "not_null": ["account", "cur", "open_pos_limit", "coef_go", "actualdate"],
+          "numeric": ["limit_type", "open_pos_limit", "plan_net_pos", "cash_begin", "var_margin", "coef_go"],
+          "date_columns": ["actualdate"]
+        },
+        "olb_rtscontract": {
+          "required_columns": [
+            "instr_short", "isin", "base_asset", "prod_type", "class",
+            "cur", "lot", "go_buy", "go_sell", "clearing_quote", "mat_date", "actualdate"
+          ],
+          "load_date_column": "actualdate",
+          "not_null": ["instr_short", "base_asset", "cur", "lot", "clearing_quote", "mat_date", "actualdate"],
+          "numeric": ["lot", "go_buy", "go_sell", "clearing_quote"],
+          "date_columns": ["mat_date", "actualdate"]
+        },
+        "olb_rtsparameters": {
+          "required_columns": [
+            "short_isin", "base_contract_code", "class", "currency",
+            "price_min_step", "step_price", "open_pos_count", "mat_date", "actualdate"
+          ],
+          "load_date_column": "actualdate",
+          "not_null": ["short_isin", "base_contract_code", "currency", "step_price", "mat_date", "actualdate"],
+          "numeric": ["price_min_step", "step_price", "open_pos_count"],
+          "date_columns": ["mat_date", "actualdate"]
+        },
+        "olb_rtsposition": {
+          "required_columns": [
+            "account", "instr_short", "mat_date", "open_net", "cur_net",
+            "price", "curr", "market_risk", "lk1", "lk2", "actualdate"
+          ],
+          "load_date_column": "actualdate",
+          "not_null": ["account", "instr_short", "cur_net", "price", "curr", "market_risk", "actualdate"],
+          "numeric": ["open_net", "cur_net", "price", "market_risk", "lk1", "lk2"],
+          "date_columns": ["mat_date", "actualdate"]
+        },
+        "olb_remains": {
+          "required_columns": [
+            "accountnumber", "securitycode", "positionvalue", "currentamount",
+            "lastdealprice", "isallowshorts", "isallowedpawn", "sourceplatform", "actualdate"
+          ],
+          "load_date_column": "actualdate",
+          "not_null": ["accountnumber", "securitycode", "positionvalue", "currentamount", "actualdate"],
+          "numeric": ["positionvalue", "currentamount", "lastdealprice"],
+          "date_columns": ["actualdate"]
+        }
+      },
+      "unique_keys": [
+        {
+          "table": "olb_rtsclients",
+          "columns": ["account"]
+        },
+        {
+          "table": "olb_rtscontract",
+          "columns": ["instr_short"]
+        },
+        {
+          "table": "olb_rtsparameters",
+          "columns": ["short_isin"]
+        },
+        {
+          "table": "olb_rtsposition",
+          "columns": ["account", "instr_short", "actualdate"]
+        }
+      ],
+      "links": [
+        {
+          "source_table": "olb_rtsposition",
+          "source_column": "account",
+          "targets": [{"table": "olb_rtsclients", "column": "account"}],
+          "description": "счёта нет в справочнике клиентов (olb_rtsclients)"
+        },
+        {
+          "source_table": "olb_rtsposition",
+          "source_column": "instr_short",
+          "targets": [{"table": "olb_rtscontract", "column": "instr_short"}],
+          "description": "инструмента нет в справочнике контрактов (olb_rtscontract)"
+        },
+        {
+          "source_table": "olb_rtsposition",
+          "source_column": "instr_short",
+          "targets": [{"table": "olb_rtsparameters", "column": "short_isin"}],
+          "description": "инструмента нет в параметрах риска (olb_rtsparameters)"
+        },
+        {
+          "source_table": "olb_remains",
+          "source_column": "accountnumber",
+          "targets": [{"table": "olb_rtsclients", "column": "account"}],
+          "description": "счёта остатков нет в справочнике клиентов (olb_rtsclients)"
+        }
+      ]
+    },
+    "trading_book": {
+      "title": "Торговая книга",
+      "tables": {
+        "calypso_live_trades": {
+          "required_columns": [
+            "trade_id", "product_type", "product_subtype", "value_date", "trade_date",
+            "maturity_date", "book", "buy_sell", "counterparty_short_name",
+            "counterparty_attribute_inn", "trade_currency", "current_notional",
+            "pricer_npv_rub_cbr_amt", "tradestatus"
+          ],
+          "load_date_column": "value_date",
+          "not_null": [
+            "trade_id", "product_type", "value_date", "book",
+            "counterparty_attribute_inn", "trade_currency", "current_notional", "pricer_npv_rub_cbr_amt"
+          ],
+          "numeric": ["current_notional", "pricer_npv_rub_cbr_amt"],
+          "date_columns": ["value_date", "trade_date", "maturity_date"],
+          "inn_columns": ["counterparty_attribute_inn"]
+        },
+        "calypso_repo_trades": {
+          "required_columns": [
+            "trade_id", "product_type", "repo_reverse", "value_date", "trade_date",
+            "book", "counterparty", "product_code_isin", "trade_currency",
+            "repo_current_principal", "repo_interest_rate", "coll_quantity", "coll_value", "haircut"
+          ],
+          "load_date_column": "value_date",
+          "not_null": [
+            "trade_id", "product_type", "value_date", "book",
+            "product_code_isin", "repo_current_principal", "coll_value"
+          ],
+          "numeric": ["repo_current_principal", "repo_interest_rate", "coll_quantity", "coll_value", "haircut"],
+          "date_columns": ["value_date", "trade_date"],
+          "isin_columns": ["product_code_isin"]
+        },
+        "calypso_vtb_securities_positions": {
+          "required_columns": [
+            "position_id", "value_date", "book", "product_type", "product_code_isin",
+            "issuer", "issuer_attr_inn", "trade_currency", "position_quantity",
+            "vtb_nominal", "current_notional", "trade_price"
+          ],
+          "load_date_column": "value_date",
+          "not_null": [
+            "position_id", "value_date", "book", "product_code_isin",
+            "issuer_attr_inn", "position_quantity", "vtb_nominal", "trade_price"
+          ],
+          "numeric": ["position_quantity", "vtb_nominal", "current_notional", "trade_price"],
+          "date_columns": ["value_date"],
+          "inn_columns": ["issuer_attr_inn"],
+          "isin_columns": ["product_code_isin"]
+        },
+        "calypso_riskmeasureelement": {
+          "required_columns": ["id", "name", "oper_date"],
+          "load_date_column": "oper_date",
+          "not_null": ["id", "name", "oper_date"],
+          "date_columns": ["oper_date"]
+        },
+        "calypso_riskmeasure": {
+          "required_columns": [
+            "riskmeasureelementid", "riskmeasure", "riskmeasureccy",
+            "rmmktdata", "rmunderlying", "report", "oper_date"
+          ],
+          "load_date_column": "oper_date",
+          "not_null": ["riskmeasureelementid", "riskmeasure", "riskmeasureccy", "oper_date"],
+          "date_columns": ["oper_date"]
+        },
+        "calypso_rmdataitems": {
+          "required_columns": ["tradeid", "elementid", "valuedate", "reportref", "value", "oper_date"],
+          "load_date_column": "valuedate",
+          "not_null": ["tradeid", "elementid", "valuedate", "value", "oper_date"],
+          "numeric": ["value"],
+          "date_columns": ["valuedate", "oper_date"]
+        },
+        "calypso_marketdataexportreport_vtb_allcurvesquotes2": {
+          "required_columns": [
+            "value_date", "itemtype", "source", "name", "quotetype",
+            "bid", "ask", "mid", "close", "oper_date"
+          ],
+          "load_date_column": "value_date",
+          "not_null": ["value_date", "name", "quotetype", "mid", "close", "oper_date"],
+          "numeric": ["bid", "ask", "mid", "close"],
+          "date_columns": ["value_date", "oper_date"]
+        },
+        "cbonds_trading_grounds": {
+          "required_columns": ["id", "name_rus", "country_name_rus", "currency", "mic", "operdate"],
+          "load_date_column": "operdate",
+          "not_null": ["id", "name_rus", "operdate"],
+          "date_columns": ["operdate"]
+        },
+        "cbonds_emissions": {
+          "required_columns": [
+            "id", "isin_code", "emitent_id", "emitent_name_rus", "emitent_inn",
+            "currency_name", "nominal_price", "maturity_date", "status_name_rus", "operdate"
+          ],
+          "load_date_column": "operdate",
+          "not_null": ["id", "isin_code", "emitent_id", "emitent_inn", "nominal_price", "operdate"],
+          "numeric": ["nominal_price"],
+          "date_columns": ["maturity_date", "operdate"],
+          "inn_columns": ["emitent_inn"],
+          "isin_columns": ["isin_code"]
+        },
+        "cbonds_stocks": {
+          "required_columns": [
+            "id", "isin", "emitent_id", "emitent_name_rus", "emitent_inn",
+            "currency_name", "nominal_price", "country_name_rus", "operdate"
+          ],
+          "load_date_column": "operdate",
+          "not_null": ["id", "isin", "emitent_id", "emitent_inn", "operdate"],
+          "numeric": ["nominal_price"],
+          "date_columns": ["operdate"],
+          "inn_columns": ["emitent_inn"],
+          "isin_columns": ["isin"]
+        },
+        "cbonds_tradings": {
+          "required_columns": [
+            "id", "emission_id", "isin_code", "trading_ground_id", "date",
+            "indicative_price", "mid_price", "indicative_yield", "volume", "operdate"
+          ],
+          "load_date_column": "operdate",
+          "not_null": ["id", "emission_id", "isin_code", "trading_ground_id", "mid_price", "operdate"],
+          "numeric": ["indicative_price", "mid_price", "indicative_yield", "volume"],
+          "date_columns": ["date", "operdate"],
+          "isin_columns": ["isin_code"]
+        },
+        "cbonds_tradings_stocks": {
+          "required_columns": [
+            "id", "isin", "emitent_id", "place_id", "currency_name", "trading_date",
+            "open_price", "last_price", "max_price", "min_price", "operdate"
+          ],
+          "load_date_column": "operdate",
+          "not_null": ["id", "isin", "place_id", "last_price", "operdate"],
+          "numeric": ["open_price", "last_price", "max_price", "min_price"],
+          "date_columns": ["trading_date", "operdate"],
+          "isin_columns": ["isin"]
+        },
+        "cbonds_emission_ratings": {
+          "required_columns": [
+            "id", "emission_id", "emission_isin_code", "agency_name_rus",
+            "scale_point_name", "date", "operdate"
+          ],
+          "load_date_column": "operdate",
+          "not_null": ["id", "emission_id", "emission_isin_code", "scale_point_name", "operdate"],
+          "date_columns": ["date", "operdate"],
+          "isin_columns": ["emission_isin_code"]
+        },
+        "cbonds_emitent_ratings": {
+          "required_columns": [
+            "id", "emitent_id", "emission_emitent_name_rus", "emitent_inn",
+            "agency_name_rus", "scale_point_name", "date", "operdate"
+          ],
+          "load_date_column": "operdate",
+          "not_null": ["id", "emitent_id", "emitent_inn", "scale_point_name", "operdate"],
+          "date_columns": ["date", "operdate"],
+          "inn_columns": ["emitent_inn"]
+        }
+      },
+      "unique_keys": [
+        {
+          "table": "calypso_live_trades",
+          "columns": ["trade_id", "product_type", "value_date"]
+        },
+        {
+          "table": "calypso_repo_trades",
+          "columns": ["trade_id", "product_type", "value_date"]
+        },
+        {
+          "table": "calypso_vtb_securities_positions",
+          "columns": ["position_id", "value_date"]
+        },
+        {
+          "table": "calypso_riskmeasureelement",
+          "columns": ["id"]
+        },
+        {
+          "table": "cbonds_trading_grounds",
+          "columns": ["id"]
+        },
+        {
+          "table": "cbonds_emissions",
+          "columns": ["isin_code"]
+        },
+        {
+          "table": "cbonds_stocks",
+          "columns": ["isin"]
+        }
+      ],
+      "links": [
+        {
+          "source_table": "calypso_repo_trades",
+          "source_column": "product_code_isin",
+          "targets": [
+            {"table": "cbonds_emissions", "column": "isin_code"},
+            {"table": "cbonds_stocks", "column": "isin"}
+          ],
+          "description": "ISIN обеспечения РЕПО отсутствует в справочниках Cbonds"
+        },
+        {
+          "source_table": "calypso_vtb_securities_positions",
+          "source_column": "product_code_isin",
+          "targets": [
+            {"table": "cbonds_emissions", "column": "isin_code"},
+            {"table": "cbonds_stocks", "column": "isin"}
+          ],
+          "description": "ISIN позиции отсутствует в справочниках Cbonds"
+        },
+        {
+          "source_table": "calypso_rmdataitems",
+          "source_column": "tradeid",
+          "targets": [{"table": "calypso_live_trades", "column": "trade_id"}],
+          "description": "сделка из мер риска отсутствует в calypso_live_trades"
+        },
+        {
+          "source_table": "calypso_rmdataitems",
+          "source_column": "elementid",
+          "targets": [{"table": "calypso_riskmeasureelement", "column": "id"}],
+          "description": "элемент риска отсутствует в calypso_riskmeasureelement"
+        },
+        {
+          "source_table": "calypso_riskmeasure",
+          "source_column": "riskmeasureelementid",
+          "targets": [{"table": "calypso_riskmeasureelement", "column": "id"}],
+          "description": "элемент меры риска отсутствует в calypso_riskmeasureelement"
+        },
+        {
+          "source_table": "cbonds_tradings",
+          "source_column": "emission_id",
+          "targets": [{"table": "cbonds_emissions", "column": "id"}],
+          "description": "выпуск облигации отсутствует в cbonds_emissions"
+        },
+        {
+          "source_table": "cbonds_tradings",
+          "source_column": "trading_ground_id",
+          "targets": [{"table": "cbonds_trading_grounds", "column": "id"}],
+          "description": "площадка торгов отсутствует в cbonds_trading_grounds"
+        },
+        {
+          "source_table": "cbonds_tradings_stocks",
+          "source_column": "isin",
+          "targets": [{"table": "cbonds_stocks", "column": "isin"}],
+          "description": "акция отсутствует в справочнике cbonds_stocks"
+        },
+        {
+          "source_table": "cbonds_tradings_stocks",
+          "source_column": "place_id",
+          "targets": [{"table": "cbonds_trading_grounds", "column": "id"}],
+          "description": "площадка торгов акций отсутствует в cbonds_trading_grounds"
+        },
+        {
+          "source_table": "cbonds_emission_ratings",
+          "source_column": "emission_id",
+          "targets": [{"table": "cbonds_emissions", "column": "id"}],
+          "description": "выпуск рейтинга отсутствует в cbonds_emissions"
+        }
+      ]
+    }
+  }
+}
