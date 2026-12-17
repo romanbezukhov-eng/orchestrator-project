@@ -2,65 +2,121 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Отчёт оркестратора — Process f996743c</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёт оркестратора — Process 82078116</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
          margin: 0; padding: 32px; background: #f8fafc; color: #1f2328; }
   .container { max-width: 1100px; margin: 0 auto; }
   .card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px;
            padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
-  .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
   h1 { font-size: 22px; margin: 0; }
   h2 { font-size: 16px; margin: 0 0 14px 0; color: #374151; }
-  .meta { color: #6b7280; font-size: 14px; margin-top: 6px; }
   .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
-  .kpi { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 18px; }
-  .kpi .label { color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
   th { color: #6b7280; font-weight: 600; font-size: 12px; text-transform: uppercase; background: #f8fafc; }
   .muted { color: #6b7280; font-size: 12px; white-space: nowrap; }
   .empty { text-align: center; color: #15803d; padding: 20px; font-weight: 500; }
   code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+  * {box-sizing:border-box}
+body {background:#f0f4fa;color:#192e4a;padding:26px 4%;font:15px/1.45 Arial,sans-serif;font-variant-numeric:tabular-nums}
+header,.card {border-radius:18px;margin-bottom:16px;padding:22px 26px}
+header {color:white;background:radial-gradient(ellipse at top right,#2859aa,transparent 58%),#112846}
+.top,section,.source,h2 {display:flex;align-items:center;justify-content:space-between}
+.top small {letter-spacing:1.9px;color:#bed6ff;font-size:11px;font-weight:bold}
+h1 {font-size:30px;letter-spacing:-.7px;margin:6px 0 0}
+.stamp,section {font-size:13px;color:#c3d4ee}
+section {margin-top:20px;padding-top:16px;border-top:1px solid #ffffff36;gap:14px;flex-wrap:wrap}
+section strong {display:block;font-size:26px;color:white}
+.card,.scroll {overflow:auto}
+h2 {color:#192e4a;font-size:18px;gap:8px;flex-wrap:wrap}
+small,.note,#run {font-weight:400;font-size:13px;color:#526682}
+.flow {display:grid;grid-template-columns:1.55fr repeat(6,1fr);gap:8px;align-items:center;text-align:center;min-width:685px;margin:0 0 14px}
+.flow > :nth-child(7n+1) {text-align:left}
+.flow a,.flow span {font-size:20px;font-weight:bold;padding:5px;border-radius:8px;text-decoration:none}
+.success {background:#d6f6ed;color:#006959}
+.warning {background:#fff1ce;color:#874800}
+.error {background:#ffe5ec;color:#b11f42}
+.skipped,.flow span {background:#edf1f7;color:#526682}
+.flow a:hover,.bars button:hover,.bars button[aria-pressed=true] {outline:2px solid #3968dd;outline-offset:-2px}
+p {border-radius:8px;padding:12px;overflow-wrap:anywhere;margin-bottom:0}
+.note {margin-top:4px}
+.pair {display:grid;grid-template-columns:1fr 1.15fr;gap:16px}
+.split {display:flex;height:18px;gap:3px;overflow:hidden;border-radius:5px;margin:20px 0 12px}
+.source {padding:8px 0;border-bottom:1px solid #edf1f7}
+.source span,.source b {width:32%}
+.source b {text-align:right}
+em {display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.bars {display:flex;gap:4px;height:124px}
+.bars button {background:white;border:none;cursor:pointer;flex:1;max-width:52px;padding:4px 0;font-weight:bold;display:flex;flex-direction:column;justify-content:end;align-items:center;border-radius:7px}
+.bars i {background:currentColor;width:65%;border-radius:4px 4px 0 0;margin:6px 0}
+.bars .success i {background:#13a89c}
+#run {margin-top:12px}
+tr:target {background:#fff3cb;scroll-margin-top:100px}
+table {min-width:800px}
+td {overflow-wrap:anywhere}
+@media(max-width:850px){
+ .pair {display:block}
+ body {padding:12px}
+ header,.card {padding:16px}
+ section div {min-width:43%}
+ h1 {font-size:24px}
+ .top small {letter-spacing:1px}
+}
+@media print {
+ body {padding:0}
+ * {print-color-adjust:exact}
+ .card,.scroll {overflow:visible}
+ .pair {display:block}
+ table,.flow {min-width:0;font-size:11px}
+ td,th {padding:4px;white-space:normal!important}
+ tr,header,.pair .card {break-inside:avoid}
+}
+
 </style>
 </head>
 <body>
 <div class="container">
-  <div class="card header">
-    <div>
-      <h1>Оркестратор оценки рыночных рисков</h1>
-      <div class="meta">Process ID: <strong>f996743c</strong> &nbsp;·&nbsp;
-      Отчётная дата: <strong>2024-11-30</strong> &nbsp;·&nbsp;
-      Сформирован: 2026-12-03 17:15:05</div>
+  
+    <header>
+      <div class="top"><small>ОРКЕСТРАТОР &nbsp; / &nbsp; РЫНОЧНЫЕ РИСКИ</small>
+      <strong class="badge error">Ошибка</strong></div>
+      <h1>Отчёт за 2024-11-30</h1>
+      <div class="stamp">Процесс 82078116 &nbsp; · &nbsp; Сформирован 17.12.2026 в 15:53:11</div>
+      <section><div>Входные CSV<strong>19</strong></div><div>Строк в CSV<strong>13 630</strong></div><div>Успешные шаги<strong>6 / 8</strong></div><div>Проблемы в данных<strong>1</strong></div><div>Время по шагам<strong>2 с</strong></div></section>
+    </header>
+    <div class="card">
+      <h2>Этапы выполнения</h2>
+      <div class="scroll"><div class="flow"><small>Контур</small><small>Файлы</small><small>Дата</small><small>Атрибуты</small><small>Ключи</small><small>Связи</small><small>Расчёт</small><b>Брокер</b><a href="#step0" class="success" title="Успешно · проверено таблиц: 5, структура и колонки корректны" aria-label="Брокер · Проверка файлов · Успешно · проверено таблиц: 5, структура и колонки корректны">✓</a><a href="#step1" class="success" title="Успешно · данные за 2024-11-30 загружены (5 табл., 3900 строк)" aria-label="Брокер · Проверка даты загрузки · Успешно · данные за 2024-11-30 загружены (5 табл., 3900 строк)">✓</a><a href="#step4" class="success" title="Успешно · проверено строк: 3900, ошибок атрибутов: 0" aria-label="Брокер · Проверка атрибутов · Успешно · проверено строк: 3900, ошибок атрибутов: 0">✓</a><a href="#step5" class="success" title="Успешно · проверено таблиц: 4, строк: 3100, дублей ключей: 0" aria-label="Брокер · Проверка ключей · Успешно · проверено таблиц: 4, строк: 3100, дублей ключей: 0">✓</a><a href="#step6" class="success" title="Успешно · связей проверено: 4, корректных ссылок: 3200 из 3200" aria-label="Брокер · Проверка связей · Успешно · связей проверено: 4, корректных ссылок: 3200 из 3200">✓</a><a href="#step7" class="success" title="Успешно · заглушка: расчёт выполнен" aria-label="Брокер · Расчёт · Успешно · заглушка: расчёт выполнен">✓</a><b>Торговая книга</b><a href="#step2" class="error" title="Ошибка · calypso_live_trades: нет обязательной колонки product_type" aria-label="Торговая книга · Проверка файлов · Ошибка · calypso_live_trades: нет обязательной колонки product_type">×</a><span title="Нет записи о выполнении">—</span><span title="Нет записи о выполнении">—</span><span title="Нет записи о выполнении">—</span><span title="Нет записи о выполнении">—</span><a href="#step3" class="skipped" title="Пропущен · не запускался: ошибка на шаге «Проверка файлов»" aria-label="Торговая книга · Расчёт · Пропущен · не запускался: ошибка на шаге «Проверка файлов»">↷</a></div></div>
+      <small>✓ Успешно (6)　 ! Предупреждения (0)　 × Ошибки (1)　 ↷ Пропущено (1)　 — Нет записи</small>
+      <div class="note">Выберите этап, чтобы перейти к его записи в журнале.</div>
+      <p class="error"><b>Торговая книга · Проверка файлов</b> — calypso_live_trades: нет обязательной колонки product_type</p>
     </div>
-    <span class="badge" style="color:#15803d;background:#dcfce7;font-size:15px;padding:6px 14px;">
-      Итог: Успешно
-    </span>
-  </div>
-
-  <div class="kpis">
-    <div class="kpi"><div class="label">Всего шагов</div><div class="val">12</div></div>
-    <div class="kpi"><div class="label">Успешно</div><div class="val" style="color:#15803d">12</div></div>
-    <div class="kpi"><div class="label">Предупреждений</div><div class="val" style="color:#b45309">0</div></div>
-    <div class="kpi"><div class="label">Ошибок</div><div class="val" style="color:#b91c1c">0</div></div>
-    <div class="kpi"><div class="label">Проблем в данных</div><div class="val">0</div></div>
-  </div>
+    <div class="pair">
+      <div class="card"><h2>Строки по источникам</h2><div class="split"><i style="background:#3864e8;width:28.613352898019077%"></i><i style="background:#13a89c;width:36.89655172413793%"></i><i style="background:#9060d6;width:34.49009537784299%"></i></div><div class="source"><span><em style="background:#3864e8"></em>OLB</span><small>5 CSV</small><b>3 900</b></div><div class="source"><span><em style="background:#13a89c"></em>Calypso</span><small>7 CSV</small><b>5 029</b></div><div class="source"><span><em style="background:#9060d6"></em>Cbonds</span><small>7 CSV</small><b>4 701</b></div></div>
+      <div class="card"><h2>История запусков <small>Длительность, с</small></h2><div class="bars"><button class="success" title="2026-12-03 19:01:49 · 81013bf0 · Успешно · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>✓</button><button class="error" title="2026-12-03 19:03:38 · 49cb2ef5 · Ошибка · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>×</button><button class="success" title="2026-12-03 20:15:35 · b576caca · Успешно · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>✓</button><button class="success" title="2026-12-03 20:15:51 · 6cb56de4 · Успешно · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>✓</button><button class="error" title="2026-12-03 20:16:29 · efba50a0 · Ошибка · 3 с" aria-pressed="false" onclick="showRun(this)"><b>3</b><i style="height:65.0px"></i>×</button><button class="success" title="2026-12-10 19:51:56 · 51dbec82 · Успешно · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>✓</button><button class="success" title="2026-12-17 15:48:42 · e61e43b2 · Успешно · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>✓</button><button class="error" title="2026-12-17 15:52:35 · d13cbd96 · Ошибка · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>×</button><button class="error" title="2026-12-17 15:52:51 · 0d6a178a · Ошибка · 2 с" aria-pressed="false" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>×</button><button class="error" title="2026-12-17 15:53:09 · 82078116 · Ошибка · 2 с" aria-pressed="true" onclick="showRun(this)"><b>2</b><i style="height:43.3px"></i>×</button></div><div id="run">2026-12-17 15:53:09 · 82078116 · Ошибка · 2 с</div></div>
+    </div>
+    <script>
+    function showRun(button) {
+      document.querySelectorAll('.bars button').forEach(b => b.setAttribute('aria-pressed', b === button));
+      document.getElementById('run').textContent = button.title;
+    }
+    </script>
 
   <div class="card">
     <h2>Ход выполнения шагов</h2>
     <table>
       <thead><tr><th>Контур</th><th>Шаг</th><th>Статус</th><th>Результат</th><th>Время</th></tr></thead>
-      <tbody><tr><td>Торговая книга</td><td>Проверка файлов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 14, структура и колонки корректны</td><td class='muted'>2026-12-03 17:15:04 → 17:15:04</td></tr><tr><td>Брокер</td><td>Проверка файлов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 5, структура и колонки корректны</td><td class='muted'>2026-12-03 17:15:04 → 17:15:04</td></tr><tr><td>Брокер</td><td>Проверка даты загрузки</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>данные за 2024-11-30 загружены (5 табл., 3900 строк)</td><td class='muted'>2026-12-03 17:15:04 → 17:15:04</td></tr><tr><td>Торговая книга</td><td>Проверка даты загрузки</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>данные за 2024-11-30 загружены (14 табл., 9730 строк)</td><td class='muted'>2026-12-03 17:15:04 → 17:15:05</td></tr><tr><td>Брокер</td><td>Проверка атрибутов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено строк: 3900, ошибок атрибутов: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Брокер</td><td>Проверка ключей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 4, строк: 3100, дублей ключей: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Брокер</td><td>Проверка связей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>связей проверено: 4, корректных ссылок: 3200 из 3200</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Проверка атрибутов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено строк: 9730, ошибок атрибутов: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Проверка ключей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 7, строк: 5101, дублей ключей: 0</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Брокер</td><td>Расчёт</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>расчёт выполнен: позиций 800  клиентов 900  рыночный риск 200.67 млн руб.  ГО 345.63 млн руб.</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Проверка связей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>связей проверено: 10, корректных ссылок: 7000 из 7000</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr><tr><td>Торговая книга</td><td>Расчёт</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>расчёт выполнен: сделок 1000  РЕПО 600  бумаг 800  NPV -22 750.29 млн руб.  мера риска 426 498.27 млн руб.</td><td class='muted'>2026-12-03 17:15:05 → 17:15:05</td></tr></tbody>
+      <tbody><tr id='step0'><td>Брокер</td><td>Проверка файлов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 5, структура и колонки корректны</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step1'><td>Брокер</td><td>Проверка даты загрузки</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>данные за 2024-11-30 загружены (5 табл., 3900 строк)</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step2'><td>Торговая книга</td><td>Проверка файлов</td><td><span class='badge' style='color:#b91c1c;background:#fee2e2'>Ошибка</span></td><td>calypso_live_trades: нет обязательной колонки product_type</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step3'><td>Торговая книга</td><td>Расчёт</td><td><span class='badge' style='color:#6b7280;background:#f3f4f6'>Пропущен</span></td><td>не запускался: ошибка на шаге «Проверка файлов»</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step4'><td>Брокер</td><td>Проверка атрибутов</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено строк: 3900, ошибок атрибутов: 0</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step5'><td>Брокер</td><td>Проверка ключей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>проверено таблиц: 4, строк: 3100, дублей ключей: 0</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step6'><td>Брокер</td><td>Проверка связей</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>связей проверено: 4, корректных ссылок: 3200 из 3200</td><td class='muted'>2026-12-17 15:53:09 → 15:53:09</td></tr><tr id='step7'><td>Брокер</td><td>Расчёт</td><td><span class='badge' style='color:#15803d;background:#dcfce7'>Успешно</span></td><td>заглушка: расчёт выполнен</td><td class='muted'>2026-12-17 15:53:09 → 15:53:11</td></tr></tbody>
     </table>
   </div>
 
   <div class="card">
-    <h2>Проблемы качества данных (0)</h2>
+    <h2>Проблемы качества данных (1)</h2>
     <table>
       <thead><tr><th>Шаг</th><th>Таблица</th><th>Строка</th><th>Колонка</th><th>Значение</th><th>Описание проблемы</th></tr></thead>
-      <tbody><tr><td colspan='6' class='empty'>Проблем в данных не обнаружено</td></tr></tbody>
+      <tbody><tr><td>Проверка файлов</td><td><code>calypso_live_trades</code></td><td>1</td><td><code>product_type</code></td><td></td><td>отсутствует обязательная колонка</td></tr></tbody>
     </table>
   </div>
 </div>

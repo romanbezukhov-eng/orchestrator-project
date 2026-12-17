@@ -20,6 +20,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import config
+import dashboard
 import db
 import helpers
 import validator
@@ -182,14 +183,13 @@ def write_html_report(process_id, report_date, status, steps, all_issues):
         "error": ("#b91c1c", "#fee2e2"),
         "skipped": ("#6b7280", "#f3f4f6"),
     }
-    fg, bg = colors.get(status, ("#1f2328", "#f3f4f6"))
     svc_names = {"broker": "Брокер", "trading_book": "Торговая книга"}
 
     step_rows_html = []
-    for s in steps:
+    for i, s in enumerate(steps):
         s_fg, s_bg = colors.get(s["status"], ("#1f2328", "#f3f4f6"))
         step_rows_html.append(
-            f"<tr>"
+            f"<tr id='step{i}'>"
             f"<td>{html.escape(svc_names.get(s['service'], s['service']))}</td>"
             f"<td>{html.escape(s['step'])}</td>"
             f"<td><span class='badge' style='color:{s_fg};background:{s_bg}'>"
@@ -220,6 +220,7 @@ def write_html_report(process_id, report_date, status, steps, all_issues):
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Отчёт оркестратора — Process {html.escape(process_id)}</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -227,44 +228,21 @@ def write_html_report(process_id, report_date, status, steps, all_issues):
   .container {{ max-width: 1100px; margin: 0 auto; }}
   .card {{ background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px;
            padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }}
-  .header {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }}
   h1 {{ font-size: 22px; margin: 0; }}
   h2 {{ font-size: 16px; margin: 0 0 14px 0; color: #374151; }}
-  .meta {{ color: #6b7280; font-size: 14px; margin-top: 6px; }}
   .badge {{ display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }}
-  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }}
-  .kpi {{ background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 18px; }}
-  .kpi .label {{ color: #6b7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }}
-  .kpi .val {{ font-size: 22px; font-weight: 700; margin-top: 4px; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
   th, td {{ text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }}
   th {{ color: #6b7280; font-weight: 600; font-size: 12px; text-transform: uppercase; background: #f8fafc; }}
   .muted {{ color: #6b7280; font-size: 12px; white-space: nowrap; }}
   .empty {{ text-align: center; color: #15803d; padding: 20px; font-weight: 500; }}
   code {{ background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12px; }}
+  {dashboard.styles()}
 </style>
 </head>
 <body>
 <div class="container">
-  <div class="card header">
-    <div>
-      <h1>Оркестратор оценки рыночных рисков</h1>
-      <div class="meta">Process ID: <strong>{html.escape(process_id)}</strong> &nbsp;·&nbsp;
-      Отчётная дата: <strong>{html.escape(report_date)}</strong> &nbsp;·&nbsp;
-      Сформирован: {html.escape(helpers.now())}</div>
-    </div>
-    <span class="badge" style="color:{fg};background:{bg};font-size:15px;padding:6px 14px;">
-      Итог: {html.escape(STATUS_LABELS.get(status, status))}
-    </span>
-  </div>
-
-  <div class="kpis">
-    <div class="kpi"><div class="label">Всего шагов</div><div class="val">{len(steps)}</div></div>
-    <div class="kpi"><div class="label">Успешно</div><div class="val" style="color:#15803d">{sum(1 for s in steps if s['status']=='success')}</div></div>
-    <div class="kpi"><div class="label">Предупреждений</div><div class="val" style="color:#b45309">{sum(1 for s in steps if s['status']=='warning')}</div></div>
-    <div class="kpi"><div class="label">Ошибок</div><div class="val" style="color:#b91c1c">{sum(1 for s in steps if s['status']=='error')}</div></div>
-    <div class="kpi"><div class="label">Проблем в данных</div><div class="val">{len(all_issues)}</div></div>
-  </div>
+  {dashboard.render(process_id, report_date, status, steps, all_issues, svc_names, STATUS_LABELS)}
 
   <div class="card">
     <h2>Ход выполнения шагов</h2>
